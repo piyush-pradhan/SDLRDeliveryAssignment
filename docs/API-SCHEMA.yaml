@@ -1,0 +1,410 @@
+openapi: "3.1.0"
+info:
+  title: Smart Task Escalation Engine API
+  description: |
+    REST API for the Smart Task Escalation Engine.
+    All endpoints require a valid JWT in the Authorization header.
+    All responses follow the ApiResponse<T> envelope.
+  version: "1.0.0"
+  contact:
+    name: Platform Engineering — Powerweave
+    email: platform@powerweave.com
+
+servers:
+  - url: https://api.powerweave.com/v1
+    description: Production
+  - url: http://localhost:3000/v1
+    description: Local development
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # ─── Enums ────────────────────────────────────────────────────
+    EscalationReason:
+      type: string
+      enum: [overdue, blocked, unassigned, priority-breach, manual]
+
+    EscalationSeverity:
+      type: string
+      enum: [low, medium, high, critical]
+
+    EscalationStatus:
+      type: string
+      enum: [pending, acknowledged, resolved, dismissed]
+
+    NotificationChannel:
+      type: string
+      enum: [email, slack, in-app, sms]
+
+    # ─── Core Entities ────────────────────────────────────────────
+    Escalation:
+      type: object
+      required: [id, taskId, raisedById, assignedManagerId, status, reason, severity, notes, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          example: "esc_1751363400000_a3b9f2c"
+        taskId:
+          type: string
+          format: uuid
+          example: "task-001"
+        raisedById:
+          type: string
+          format: uuid
+          example: "user-eng-01"
+        assignedManagerId:
+          type: string
+          format: uuid
+          example: "user-mgr-01"
+        status:
+          $ref: "#/components/schemas/EscalationStatus"
+        reason:
+          $ref: "#/components/schemas/EscalationReason"
+        severity:
+          $ref: "#/components/schemas/EscalationSeverity"
+        notes:
+          type: string
+          maxLength: 1000
+          example: "Task is 3 days overdue. Blocking auth release."
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Notification:
+      type: object
+      required: [id, recipientId, escalationId, channel, subject, body, status, createdAt]
+      properties:
+        id:
+          type: string
+          example: "ntf_1751363400000_x7y2z"
+        recipientId:
+          type: string
+          format: uuid
+        escalationId:
+          type: string
+        channel:
+          $ref: "#/components/schemas/NotificationChannel"
+        subject:
+          type: string
+          maxLength: 250
+        body:
+          type: string
+        status:
+          type: string
+          enum: [queued, sent, failed, read]
+        sentAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    # ─── Request Bodies ───────────────────────────────────────────
+    CreateEscalationRequest:
+      type: object
+      required: [taskId, raisedById, assignedManagerId, reason, severity]
+      properties:
+        taskId:
+          type: string
+          format: uuid
+        raisedById:
+          type: string
+          format: uuid
+          description: Must differ from assignedManagerId (self-escalation guard)
+        assignedManagerId:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/EscalationReason"
+        severity:
+          $ref: "#/components/schemas/EscalationSeverity"
+        notes:
+          type: string
+          maxLength: 1000
+          default: ""
+
+    UpdateEscalationRequest:
+      type: object
+      minProperties: 1
+      properties:
+        status:
+          $ref: "#/components/schemas/EscalationStatus"
+        notes:
+          type: string
+          maxLength: 1000
+        resolvedAt:
+          type: string
+          format: date-time
+          description: Must not be in the future
+
+    NotificationTriggerRequest:
+      type: object
+      required: [escalationId, managerId, assigneeId, taskTitle]
+      properties:
+        escalationId:
+          type: string
+        managerId:
+          type: string
+          format: uuid
+        assigneeId:
+          type: string
+          format: uuid
+        taskTitle:
+          type: string
+          maxLength: 200
+
+    # ─── Response Wrappers ────────────────────────────────────────
+    ApiResponseEscalation:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/Escalation"
+        error:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    PaginatedEscalations:
+      type: object
+      properties:
+        success:  { type: boolean }
+        data:
+          type: object
+          properties:
+            items:      { type: array, items: { $ref: "#/components/schemas/Escalation" } }
+            total:      { type: integer }
+            page:       { type: integer }
+            pageSize:   { type: integer }
+            totalPages: { type: integer }
+        error:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+security:
+  - bearerAuth: []
+
+# ─── Paths ──────────────────────────────────────────────────────────
+paths:
+
+  /escalations:
+    post:
+      summary: Create a new escalation
+      description: |
+        Creates a new escalation for a task. The calling user must have the
+        `escalation:create` permission. raisedById must differ from
+        assignedManagerId (self-escalation guard).
+      operationId: createEscalation
+      tags: [Escalations]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEscalationRequest"
+            example:
+              taskId: "550e8400-e29b-41d4-a716-446655440000"
+              raisedById: "user-eng-01"
+              assignedManagerId: "user-mgr-01"
+              reason: overdue
+              severity: high
+              notes: "JWT refresh task is 3 days past due."
+      responses:
+        "201":
+          description: Escalation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseEscalation"
+        "400":
+          description: Validation failed (invalid reason, self-escalation, notes too long, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Insufficient permissions (requires escalation:create)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    get:
+      summary: Fetch paginated escalation history
+      description: |
+        Returns a paginated, newest-first list of all escalations.
+        Optionally filter by taskId, status, or severity.
+        Requires `escalation:read` permission.
+      operationId: getEscalations
+      tags: [Escalations]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1, minimum: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, default: 20, minimum: 1, maximum: 100 }
+        - name: taskId
+          in: query
+          schema: { type: string, format: uuid }
+          description: Filter to a specific task
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/EscalationStatus"
+        - name: severity
+          in: query
+          schema:
+            $ref: "#/components/schemas/EscalationSeverity"
+      responses:
+        "200":
+          description: Paginated escalation list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEscalations"
+        "401":
+          description: Missing or invalid JWT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /escalations/{id}:
+    patch:
+      summary: Update escalation status or notes
+      description: |
+        Partially updates an escalation. Supports status transitions and notes updates.
+        Automatically stamps resolvedAt when transitioning to "resolved".
+        Requires `escalation:update` permission.
+      operationId: updateEscalation
+      tags: [Escalations]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          example: "esc_1751363400000_a3b9f2c"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEscalationRequest"
+            example:
+              status: resolved
+      responses:
+        "200":
+          description: Escalation updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseEscalation"
+        "400":
+          description: Validation error (no fields provided, invalid status, future resolvedAt)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Escalation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /notifications/trigger:
+    post:
+      summary: Trigger notifications for an escalation
+      description: |
+        Fan-out notifications to the assigned manager (email + in-app) and
+        the task assignee (in-app). Dispatches asynchronously via SQS queue.
+        Requires `notification:send` permission.
+      operationId: triggerNotification
+      tags: [Notifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationTriggerRequest"
+            example:
+              escalationId: "esc_1751363400000_a3b9f2c"
+              managerId: "user-mgr-01"
+              assigneeId: "user-eng-01"
+              taskTitle: "Implement JWT refresh token"
+      responses:
+        "202":
+          description: Notification dispatch enqueued (async via SQS)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      notificationsQueued: { type: integer, example: 3 }
+                  timestamp: { type: string, format: date-time }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Insufficient permissions (requires notification:send)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

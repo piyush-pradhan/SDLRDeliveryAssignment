@@ -1,0 +1,139 @@
+# .github/workflows/ci.yml
+# CI Pipeline — Smart Task Escalation Engine
+# Runs on every push to main and on all pull requests.
+# Jobs: lint → test (with coverage gate) → build
+
+name: CI — Smart Task Escalation Engine
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: "20"
+  COVERAGE_THRESHOLD: 80
+
+jobs:
+  # ─── Job 1: Type-check & Lint ────────────────────────────────
+  lint:
+    name: Type-check & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+
+  # ─── Job 2: Unit Tests + Coverage Gate ───────────────────────
+  test:
+    name: Unit Tests & Coverage
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests with coverage
+        run: npm run test:coverage
+
+      - name: Enforce coverage gate (${{ env.COVERAGE_THRESHOLD }}%)
+        run: |
+          # Extract statement coverage from coverage-summary.json
+          COVERAGE=$(node -e "
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('./coverage/coverage-summary.json','utf8'));
+            const total = report.total.statements.pct;
+            console.log(total);
+          ")
+          echo "Statement coverage: ${COVERAGE}%"
+          if (( $(echo "${COVERAGE} < ${COVERAGE_THRESHOLD}" | bc -l) )); then
+            echo "❌ Coverage ${COVERAGE}% is below threshold ${COVERAGE_THRESHOLD}%"
+            exit 1
+          fi
+          echo "✅ Coverage ${COVERAGE}% meets threshold ${COVERAGE_THRESHOLD}%"
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
+  # ─── Job 3: Build ─────────────────────────────────────────────
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  # ─── Job 4: Security Scan (OWASP) ─────────────────────────────
+  security:
+    name: Dependency Security Scan
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit (fail on high/critical)
+        run: npm audit --audit-level=high
+
+  # ─── Job 5: PR Status Check ───────────────────────────────────
+  # All 4 jobs must pass before a PR can be merged.
+  # Configured in GitHub branch protection rules:
+  #   Settings > Branches > main > Require status checks:
+  #     - lint / Type-check & Lint
+  #     - test / Unit Tests & Coverage
+  #     - build / Build
+  #     - security / Dependency Security Scan

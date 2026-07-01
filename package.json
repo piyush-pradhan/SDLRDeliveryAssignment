@@ -1,0 +1,21 @@
+{
+  "name": "smart-task-escalation-engine",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Smart Task Escalation Engine - SDLR Delivery Assignment (Powerweave)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vite": "^8.1.1",
+    "vitest": "^2.1.0",
+    "@vitest/coverage-v8": "^2.1.0"
+  }
+}

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Task Escalation Engine — Powerweave</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-logo">
+          <div class="logo-mark">PW</div>
+          <div class="logo-text">
+            <span class="logo-name">Powerweave</span>
+            <span class="logo-sub">SDLR Platform</span>
+          </div>
+        </div>
+        <nav class="sidebar-nav">
+          <button class="nav-item" data-tab="overview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Overview
+          </button>
+          <button class="nav-item" data-tab="dashboard">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            Dashboard
+          </button>
+          <button class="nav-item" data-tab="tasks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            Tasks
+          </button>
+          <button class="nav-item" data-tab="escalations">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            Escalations
+          </button>
+          <button class="nav-item" data-tab="notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+            Notifications
+          </button>
+          <button class="nav-item" data-tab="audit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            Audit Log
+          </button>
+          <button class="nav-item" data-tab="architecture">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+            Architecture
+          </button>
+          <button class="nav-item" data-tab="docs">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            SDLR Docs
+          </button>
+        </nav>
+        <div class="sidebar-footer">
+          <div class="user-card">
+            <div class="user-avatar" id="user-avatar">AM</div>
+            <div class="user-info">
+              <span class="user-name" id="current-user-name">Alice Manager</span>
+              <span class="user-role" id="current-user-role">manager</span>
+            </div>
+          </div>
+          <div class="role-switcher">
+            <label>Switch Role</label>
+            <select id="role-switcher">
+              <option value="admin">Admin</option>
+              <option value="manager" selected>Manager</option>
+              <option value="engineer">Engineer</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-left">
+            <h1 class="page-title" id="page-title">Dashboard</h1>
+            <span class="page-subtitle" id="page-subtitle">Smart Task Escalation Engine Overview</span>
+          </div>
+          <div class="topbar-right">
+            <div class="date-badge">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span id="current-date"></span>
+            </div>
+            <button class="btn btn-primary" id="run-auto-escalation">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Run Auto-Escalation
+            </button>
+          </div>
+        </header>
+
+        <!-- TAB: Overview -->
+        <section class="tab-content active" id="tab-overview"></section>
+
+        <!-- TAB: Dashboard -->
+        <section class="tab-content" id="tab-dashboard">
+          <div class="metrics-grid" id="metrics-grid"></div>
+          <div class="content-row">
+            <div class="card flex-2">
+              <div class="card-header">
+                <h3>Escalation Activity (Last 7 Days)</h3>
+              </div>
+              <div class="chart-container" id="escalation-chart"></div>
+            </div>
+            <div class="card flex-1">
+              <div class="card-header"><h3>Severity Breakdown</h3></div>
+              <div class="donut-container" id="severity-donut"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Recent Escalations</h3>
+              <button class="btn btn-ghost btn-sm" data-tab="escalations" onclick="document.querySelector('[data-tab=escalations]').click()">View all</button>
+            </div>
+            <div id="recent-escalations-table"></div>
+          </div>
+        </section>
+
+        <!-- TAB: Tasks -->
+        <section class="tab-content" id="tab-tasks">
+          <div class="toolbar">
+            <input class="search-input" id="task-search" type="text" placeholder="Search tasks..." />
+            <select id="task-status-filter" class="filter-select">
+              <option value="">All Statuses</option>
+              <option value="todo">Todo</option>
+              <option value="in-progress">In Progress</option>
+              <option value="blocked">Blocked</option>
+              <option value="done">Done</option>
+              <option value="escalated">Escalated</option>
+            </select>
+            <select id="task-priority-filter" class="filter-select">
+              <option value="">All Priorities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="card" id="tasks-table-container"></div>
+        </section>
+
+        <!-- TAB: Escalations -->
+        <section class="tab-content" id="tab-escalations">
+          <div class="toolbar">
+            <button class="btn btn-primary" id="create-escalation-btn">+ Create Escalation</button>
+            <select id="esc-status-filter" class="filter-select">
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="resolved">Resolved</option>
+              <option value="dismissed">Dismissed</option>
+            </select>
+            <select id="esc-severity-filter" class="filter-select">
+              <option value="">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="card" id="escalations-table-container"></div>
+          <!-- Create Escalation Modal -->
+          <div class="modal-overlay" id="escalation-modal" style="display:none">
+            <div class="modal">
+              <div class="modal-header">
+                <h3>Create Escalation</h3>
+                <button class="modal-close" id="close-modal">&times;</button>
+              </div>
+              <form id="escalation-form" class="modal-body">
+                <div class="form-group">
+                  <label>Task</label>
+                  <select id="form-taskId" required></select>
+                </div>
+                <div class="form-group">
+                  <label>Assign to Manager</label>
+                  <select id="form-managerId" required></select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>Reason</label>
+                    <select id="form-reason" required>
+                      <option value="overdue">Overdue</option>
+                      <option value="blocked">Blocked</option>
+                      <option value="unassigned">Unassigned</option>
+                      <option value="priority-breach">Priority Breach</option>
+                      <option value="manual">Manual</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Severity</label>
+                    <select id="form-severity" required>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Notes</label>
+                  <textarea id="form-notes" rows="3" maxlength="1000" placeholder="Describe the escalation reason..."></textarea>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-ghost" id="cancel-modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Create Escalation</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: Notifications -->
+        <section class="tab-content" id="tab-notifications">
+          <div class="card">
+            <div class="card-header">
+              <h3>Notification Log</h3>
+              <span class="badge badge-info" id="notification-count">0 total</span>
+            </div>
+            <div id="notifications-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB: Audit Log -->
+        <section class="tab-content" id="tab-audit">
+          <div class="card">
+            <div class="card-header">
+              <h3>Audit Trail</h3>
+              <span class="badge badge-neutral" id="audit-count">0 entries</span>
+            </div>
+            <div id="audit-list"></div>
+          </div>
+        </section>
+
+        <!-- TAB: Architecture -->
+        <section class="tab-content" id="tab-architecture">
+          <div class="arch-grid">
+            <div class="card">
+              <div class="card-header"><h3>System Architecture</h3></div>
+              <div class="arch-diagram" id="arch-diagram"></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h3>Module Dependency Map</h3></div>
+              <div class="module-map" id="module-map"></div>
+            </div>
+            <div class="card arch-full">
+              <div class="card-header"><h3>Data Flow</h3></div>
+              <div class="dataflow" id="dataflow"></div>
+            </div>
+            <div class="card arch-full">
+              <div class="card-header"><h3>RBAC Permission Matrix</h3></div>
+              <div id="rbac-matrix"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: SDLR Docs -->
+        <section class="tab-content" id="tab-docs">
+          <div class="docs-nav">
+            <button class="doc-btn active" data-doc="overview">Assignment Overview</button>
+            <button class="doc-btn" data-doc="mcp">MCP Servers</button>
+            <button class="doc-btn" data-doc="arb">ARB Checklist</button>
+            <button class="doc-btn" data-doc="session">Dev Session Ritual</button>
+            <button class="doc-btn" data-doc="pr">Pull Request</button>
+            <button class="doc-btn" data-doc="review">Code Review</button>
+            <button class="doc-btn" data-doc="testing">Unit Testing</button>
+          </div>
+          <div class="card docs-card" id="docs-content"></div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
